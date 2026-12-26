@@ -61,6 +61,16 @@ pub fn install(deck: &Path) -> Result<Vec<PathBuf>> {
     })
 }
 
+/// Points hooks that are already there to `deck`. Agents without them stay without them.
+pub fn update(deck: &Path) -> Result<Vec<PathBuf>> {
+    change(|settings, agent, hooks| {
+        if has_ours(settings) {
+            remove_from(settings);
+            add_to(settings, agent, hooks, deck);
+        }
+    })
+}
+
 pub fn uninstall() -> Result<Vec<PathBuf>> {
     change(|settings, _, _| remove_from(settings))
 }
@@ -140,6 +150,16 @@ fn remove_from(settings: &mut Value) {
     }
 }
 
+fn has_ours(settings: &Value) -> bool {
+    settings["hooks"].as_object().is_some_and(|events| {
+        events
+            .values()
+            .filter_map(Value::as_array)
+            .flatten()
+            .any(is_ours)
+    })
+}
+
 fn is_ours(group: &Value) -> bool {
     let command = group["hooks"][0]["command"].as_str().unwrap_or_default();
     ["claude", "codex"]
@@ -150,6 +170,18 @@ fn is_ours(group: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_whether_its_hooks_are_there() {
+        let mut settings = json!({
+            "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "oxi agent-event"}]}]},
+        });
+        assert!(!has_ours(&json!({})));
+        assert!(!has_ours(&settings));
+
+        add_to(&mut settings, "codex", CODEX, Path::new("/bin/deck"));
+        assert!(has_ours(&settings));
+    }
 
     #[test]
     fn other_hooks_and_settings_stay_as_they_are() {

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OxiDeck
+Comment=Use your laptop, phone and tablet as one
+Exec="@PROGRAM@" window
+Icon=dev.oxideck.Hub
+StartupWMClass=dev.oxideck.Hub
+Categories=Utility;
+Keywords=phone;tablet;agent;shelf;remote;

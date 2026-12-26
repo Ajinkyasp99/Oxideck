@@ -1,8 +1,13 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
+
+// The key for published builds, given by the release workflow. See docs/RELEASING.md.
+val releaseKeystore: String? = System.getenv("OXIDECK_KEYSTORE")?.takeIf { it.isNotEmpty() }
 
 android {
     namespace = "dev.oxideck.app"
@@ -21,14 +26,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("OXIDECK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OXIDECK_KEY_ALIAS")
+                keyPassword = System.getenv("OXIDECK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Much smaller and faster than the debug build.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // The same key as the debug build, so it installs over it and stays paired.
-            signingConfig = signingConfigs.getByName("debug")
+            // On your own computer this is the debug key, so it installs over a debug build and stays paired.
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 
@@ -57,3 +73,18 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
+
+// The app has to carry the licenses of the libraries in it.
+val checkLicenses = tasks.register("checkLicenses") {
+    val notices = file("src/main/assets/licenses/THIRD-PARTY.txt")
+    val libraries = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.artifacts.resolvedArtifacts }
+        .map { all -> all.mapNotNull { (it.id.componentIdentifier as? ModuleComponentIdentifier)?.group }.toSortedSet() }
+    inputs.file(notices)
+    inputs.property("libraries", libraries)
+    doLast {
+        val named = Regex("[\\w.]+").findAll(notices.readText()).map { it.value }.toSet()
+        val missing = libraries.get().filter { it !in named && it.substringBefore('.') != "androidx" }
+        if (missing.isNotEmpty()) throw GradleException("Add the licenses of $missing to $notices")
+    }
+}
+tasks.named("preBuild") { dependsOn(checkLicenses) }

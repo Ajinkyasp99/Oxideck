@@ -26,14 +26,14 @@ class ProjectListTest {
         val split = Tab(9, "work", listOf(Pane(4, "Fix it", "claude", PaneState.Waiting), Pane(5, "logs")))
         compose.setContent {
             OxiDeckTheme {
-                ProjectList(listOf(Project(1, "shop-app", "main", 0, listOf(split))), true, { id, _ -> opened += id }) {
+                ProjectList(listOf(Project(1, "shop-app", "main", 0, listOf(split))), true, onOpen = { id, _ -> opened += id }) {
                     newTabs += it
                 }
             }
         }
 
         compose.onNodeWithText("Needs you").assertIsDisplayed()
-        compose.onNodeWithText("Claude · Fix it").performClick()
+        compose.onNodeWithText("Fix it").performClick()
         compose.onNodeWithText("logs").performClick()
         compose.onNodeWithContentDescription("New tab").performClick()
 

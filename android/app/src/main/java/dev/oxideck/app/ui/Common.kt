@@ -73,7 +73,12 @@ fun Dot(color: Color) = Box(Modifier.size(9.dp).background(color, CircleShape))
 /** Small and less important. */
 @Composable
 fun Quiet(text: String) =
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        overflow = TextOverflow.Ellipsis,
+    )
 
 /** How long ago something happened on the laptop, whose clock may differ a little. Stays up to date. */
 @Composable

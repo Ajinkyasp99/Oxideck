@@ -3,6 +3,7 @@ package dev.oxideck.app.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -97,7 +98,7 @@ private fun FreshSession(session: Session, connected: Boolean, onOpen: () -> Uni
 
 /** An agent that waits for permission. */
 @Composable
-private fun ApprovalCard(task: Task, connected: Boolean) {
+internal fun ApprovalCard(task: Task, connected: Boolean) {
     val colors = MaterialTheme.colorScheme
     Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(colors.primary, colors.onPrimary)) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -150,11 +151,13 @@ private fun TaskCard(task: Task, connected: Boolean, onOpen: (() -> Unit)?) {
                 Text(word, color = color, style = MaterialTheme.typography.labelLarge)
             }
             if (!expanded && !waiting) return@Column
-            if (task.detail.isNotEmpty()) {
+            if (task.detail.isNotEmpty() && expanded) {
+                Box(Modifier.padding(top = 10.dp)) { Blocks(remember(task.detail) { markdownBlocks(task.detail) }, markdown = true) }
+            } else if (task.detail.isNotEmpty()) {
                 Text(
-                    task.detail,
+                    styled(task.detail, markdown = true),
                     Modifier.padding(top = 10.dp),
-                    maxLines = if (expanded) Int.MAX_VALUE else 4,
+                    maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
