@@ -1,0 +1,52 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>OxiDeck streaming test</title>
+<style>
+  body{margin:0;background:#000;overflow:hidden;font:14px monospace;color:#0f0}
+  canvas{width:100vw;height:100vh;object-fit:contain;touch-action:none;display:block}
+  #s{position:fixed;left:8px;bottom:8px;background:#000c;padding:4px 8px;white-space:pre}
+  #k{position:fixed;right:8px;bottom:8px;width:120px;font-size:16px}
+</style>
+<canvas id=c></canvas><div id=s>connecting</div><input id=k placeholder=keyboard autocapitalize=off autocomplete=off>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),g=c.getContext('2d',{alpha:false,desynchronized:true});
+const bc=new OffscreenCanvas(32,3),b=bc.getContext('2d',{willReadFrequently:true});b.imageSmoothingEnabled=false;
+const args=new URLSearchParams(location.search),auto=args.has('auto'),fast=args.has('fast');
+let off=0,rtt=1e9,lat=[],tap=[],n=0,bad=0,clicks=-1,tapAt=0,err='';
+const ws=new WebSocket(location.origin.replace('http','ws')+location.pathname+'/ws');ws.binaryType='arraybuffer';
+const send=m=>ws.readyState==1&&ws.send(m);
+const med=(a,q=.5)=>a.length?a.sort((x,y)=>x-y)[Math.floor((a.length-1)*q)]:null;
+const seqs=[];let decMs=[],drawMs=[];
+const dec=new VideoDecoder({error:e=>{err=e.message;send('s {"error":"'+err+'"}')},output:f=>{
+  if(c.width!=f.displayWidth){c.width=f.displayWidth;c.height=f.displayHeight}
+  const q=seqs.shift(),d0=performance.now();decMs.push(d0-q[1]);
+  if(!fast)g.drawImage(f,0,0);
+  b.drawImage(f,0,0,1024,96,0,0,32,3);f.close();send('a '+q[0]);n++;
+  const d=b.getImageData(0,0,32,3).data,bit=(x,y)=>d[(y*32+x)*4]>127;
+  let t=0,ok=true,k=0;
+  for(let i=0;i<32;i++){if(bit(i,0)==bit(i,1))ok=false;t=t*2+(bit(i,0)?1:0)}
+  for(let i=0;i<8;i++){if(bit(i,2)==bit(i+8,2))ok=false;k=k*2+(bit(i,2)?1:0)}
+  drawMs.push(performance.now()-d0);
+  if(!ok){bad++;return}
+  lat.push(((Date.now()+off)%4294967296)-t);
+  if(clicks>=0&&k!=clicks&&tapAt){tap.push(performance.now()-tapAt);tapAt=0}
+  clicks=k;
+}});
+dec.configure({codec:'avc1.42e02a',optimizeForLatency:true});
+ws.onopen=()=>{let i=0;const h=setInterval(()=>{send('p '+performance.now());if(++i>20)clearInterval(h)},100)};
+ws.onclose=()=>{$('s').textContent='closed '+err};
+ws.onmessage=e=>{
+  if(typeof e.data=='string'){const[,t0,sv]=e.data.split(' '),r=performance.now()-t0;if(r<rtt){rtt=r;off=+sv+r/2-Date.now()}return}
+  const v=new DataView(e.data);seqs.push([v.getUint32(1),performance.now()]);
+  dec.decode(new EncodedVideoChunk({type:v.getUint8(0)?'key':'delta',timestamp:performance.now()*1000,data:new Uint8Array(e.data,5)}));
+};
+const pos=e=>{const r=c.getBoundingClientRect(),z=Math.min(r.width/c.width,r.height/c.height);
+  return Math.round((e.clientX-(r.width-c.width*z)/2)/z)+' '+Math.round((e.clientY-(r.height-c.height*z)/2)/z)};
+const down=p=>{tapAt=performance.now();send('m '+p);send('d 1')};
+c.onpointerdown=e=>down(pos(e));c.onpointermove=e=>e.buttons&&send('m '+pos(e));c.onpointerup=()=>send('u 1');
+$('k').addEventListener('beforeinput',e=>{if(e.data)send('t '+e.data);else if(e.inputType=='deleteContentBackward')send('k 65288');else if(e.inputType=='insertLineBreak')send('k 65293')});
+setInterval(()=>{const r={fps:n/5,delay_ms:med(lat),delay_p95:med(lat,.95),tap_ms:med(tap),taps:tap.length,decode_ms:+(med(decMs)||0).toFixed(1),draw_ms:+(med(drawMs)||0).toFixed(1),rtt_ms:+rtt.toFixed(1),unreadable:bad};
+  r.tap_ms=r.tap_ms&&Math.round(r.tap_ms);r.delay_ms=r.delay_ms&&Math.round(r.delay_ms);r.delay_p95=r.delay_p95&&Math.round(r.delay_p95);
+  $('s').textContent=JSON.stringify(r);send('s '+JSON.stringify(r));n=0;bad=0;lat=[];decMs=[];drawMs=[]},5000);
+if(auto){setInterval(()=>{down('960 700');setTimeout(()=>send('u 1'),50)},700);setTimeout(()=>send('t Hello, OxiDeck! ls -la | grep "x" {ok}'),3000)}
+</script>

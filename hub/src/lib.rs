@@ -1,0 +1,29 @@
+//! OxiDeck hub: the laptop side of OxiDeck.
+
+pub mod buttons;
+pub mod clipboard;
+pub mod config;
+pub mod discovery;
+pub mod files;
+pub mod hooks;
+pub mod hub;
+pub mod identity;
+pub mod idle;
+pub mod input;
+pub mod local;
+pub mod network;
+pub mod oxishell;
+pub mod pairing;
+pub mod phones;
+pub mod protocol;
+pub mod screen;
+pub mod server;
+pub mod service;
+pub mod sessions;
+pub mod shelf;
+pub mod sign;
+pub mod status;
+pub mod tasks;
+pub mod text_field;
+pub mod tray;
+pub mod window;

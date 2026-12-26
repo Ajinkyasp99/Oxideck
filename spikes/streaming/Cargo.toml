@@ -1,0 +1,12 @@
+[package]
+name = "streaming-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+default-run = "streaming-spike"
+
+[dependencies]
+gstreamer = "0.24"
+gstreamer-app = "0.24"
+tungstenite = "0.27"
+x11rb = { version = "0.13", features = ["xtest"] }
