@@ -1,3 +1,5 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -71,3 +73,18 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
+
+// The app has to carry the licenses of the libraries in it.
+val checkLicenses = tasks.register("checkLicenses") {
+    val notices = file("src/main/assets/licenses/THIRD-PARTY.txt")
+    val libraries = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.artifacts.resolvedArtifacts }
+        .map { all -> all.mapNotNull { (it.id.componentIdentifier as? ModuleComponentIdentifier)?.group }.toSortedSet() }
+    inputs.file(notices)
+    inputs.property("libraries", libraries)
+    doLast {
+        val named = Regex("[\\w.]+").findAll(notices.readText()).map { it.value }.toSet()
+        val missing = libraries.get().filter { it !in named && it.substringBefore('.') != "androidx" }
+        if (missing.isNotEmpty()) throw GradleException("Add the licenses of $missing to $notices")
+    }
+}
+tasks.named("preBuild") { dependsOn(checkLicenses) }

@@ -26,6 +26,28 @@ fill() {
 fill hub/assets/oxideck-hub.service "$root/usr/lib/systemd/user/oxideck-hub.service"
 fill hub/assets/dev.oxideck.Hub.desktop "$root/usr/share/applications/dev.oxideck.Hub.desktop"
 
+# Debian wants the license here, each line set in by a space and empty lines as a dot.
+mkdir -p "$root/usr/share/doc/oxideck"
+{
+  cat <<COPYRIGHT
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: OxiDeck
+Source: https://github.com/Ajinkyasp99/Oxideck
+
+Files: *
+Copyright: 2026 Ajinkya Patil
+Comment: The licenses of the libraries inside the programs are in THIRD-PARTY.txt
+ and RUST-LIBRARY.html.gz, in this folder.
+License: MIT
+COPYRIGHT
+  sed '1,/^Copyright/d' LICENSE | sed '1{/^$/d}; s/^$/./; s/^/ /'
+} > "$root/usr/share/doc/oxideck/copyright"
+# The programs contain Rust libraries, and Rust's own, whose licenses have to come along.
+scripts/third-party-licenses.py > "$root/usr/share/doc/oxideck/THIRD-PARTY.txt"
+gzip -9nc "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" \
+  > "$root/usr/share/doc/oxideck/RUST-LIBRARY.html.gz"
+chmod 644 "$root"/usr/share/doc/oxideck/*
+
 # The libraries come from the programs themselves. The rest is loaded or started while running:
 # the screen (GStreamer), the clipboard (xclip), finding the laptop (Avahi) and the icons (librsvg).
 mkdir "$work/debian"
