@@ -73,6 +73,10 @@ The app is then in `android/app/build/outputs/apk/release/`.
 
 To see the website while you change it, run `python3 -m http.server --directory marketing-website`. Test it with `node --test tests/marketing-website.test.mjs`.
 
+## Contributing
+
+Issues and pull requests are welcome. Only the author merges them into `main`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 OxiDeck is under the [MIT License](LICENSE). These files from others keep their own license:
