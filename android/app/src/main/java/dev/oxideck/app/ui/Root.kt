@@ -30,8 +30,10 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -98,20 +100,25 @@ fun Root(alertsOpened: Int, shared: Shared?, onSharedDone: () -> Unit) {
                         onControl = { place = Place.Control },
                     )
                 }
+                // Moves to the side when one of its terminals is open, without connecting again.
+                val oxishell = remember {
+                    movableContentOf { open: Long? -> OxishellScreen(open) { id, title -> openPane(id, title, Place.Oxishell) } }
+                }
+                val paneNextToList = wide && place == Place.Pane && paneFrom == Place.Oxishell
                 val page = @Composable {
                     when (place) {
                         Place.Files -> FilesScreen()
                         Place.Shelf -> ShelfScreen()
                         Place.Control -> ControlScreen { place = Place.Home }
                         Place.Session -> SessionScreen(session, back)
-                        Place.Pane -> PaneScreen(pane, paneTitle) { place = paneFrom }
-                        else -> OxishellScreen { id, title -> openPane(id, title, Place.Oxishell) }
+                        Place.Pane -> PaneScreen(pane, paneTitle, if (wide) null else ({ place = paneFrom }))
+                        else -> oxishell(null)
                     }
                 }
                 if (wide) {
                     Row {
                         SideBar(place) { place = it }
-                        Box(Modifier.width(380.dp).fillMaxHeight()) { home() }
+                        Box(Modifier.width(380.dp).fillMaxHeight()) { if (paneNextToList) oxishell(pane) else home() }
                         VerticalDivider()
                         Box(Modifier.weight(1f)) { page() }
                     }
@@ -151,10 +158,10 @@ private fun BottomBar(place: Place, onOpen: (Place) -> Unit) {
     }
 }
 
-/** Home is always visible next to it, so it has no entry for that. */
+/** Home is visible next to OxiShell, so it has no entry for that. */
 @Composable
 private fun SideBar(place: Place, onOpen: (Place) -> Unit) {
-    val current = if (place == Place.Home) Place.Oxishell else place
+    val current = if (place == Place.Home || place == Place.Pane) Place.Oxishell else place
     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Spacer(Modifier.height(12.dp))
         Tab.entries.filter { it != Tab.Home }.forEach { tab ->
