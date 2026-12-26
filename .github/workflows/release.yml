@@ -1,0 +1,147 @@
+name: Release
+
+# A tag such as v0.4.0 publishes both apps. Started by hand, it only builds them, for a try.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Check version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(scripts/version.sh)
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the apps are version $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Linux app
+    needs: version
+    # The oldest Ubuntu that OxiDeck supports: a package also works on later ones, not on earlier ones.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install what the build and the tests need
+        run: |
+          sudo apt-get update
+          xargs -a scripts/apt-packages.txt sudo apt-get install -y --no-install-recommends
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --release --locked --manifest-path hub/Cargo.toml
+      - run: scripts/build-deb.sh
+      - name: Install the package and start both programs
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          oxideck-hub --version
+          deck --help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: dist/*.deb
+          if-no-files-found: error
+
+  android:
+    name: Android app
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+      - name: Test
+        working-directory: android
+        run: ./gradlew testDebugUnitTest
+      - name: Get the signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n $KEYSTORE ]]; then
+            base64 --decode <<< "$KEYSTORE" > "$RUNNER_TEMP/release.jks"
+            echo "OXIDECK_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [[ $GITHUB_REF_TYPE == tag ]]; then
+            echo "::error::Add the signing secrets first, as docs/RELEASING.md explains."
+            exit 1
+          else
+            echo "::warning::No signing secrets, so this app has a key for one use. It can't update an installed app."
+          fi
+      - name: Build
+        working-directory: android
+        env:
+          OXIDECK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          OXIDECK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          OXIDECK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+      - name: Check the signature
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          mkdir dist
+          mv android/app/build/outputs/apk/release/app-release.apk "dist/oxideck_$VERSION.apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
+          "$tools/apksigner" verify --print-certs "dist/oxideck_$VERSION.apk"
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: [version, linux, android]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          # The website links to these names, which stay the same in every release.
+          cp "oxideck_${VERSION}_amd64.deb" oxideck_amd64.deb
+          cp "oxideck_${VERSION}.apk" oxideck.apk
+          sha256sum -- *.deb *.apk > SHA256SUMS
+          options=()
+          # A version such as 1.0.0-beta.1 must not become the website's download.
+          if [[ $VERSION == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "OxiDeck $VERSION" --generate-notes "${options[@]}" -- *.deb *.apk SHA256SUMS

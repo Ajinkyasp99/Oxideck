@@ -1,0 +1,57 @@
+name: Marketing website
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - marketing-website/**
+      - tests/marketing-website.test.mjs
+      - scripts/version.sh
+      - .github/workflows/marketing-website.yml
+  pull_request:
+    paths:
+      - marketing-website/**
+      - tests/marketing-website.test.mjs
+      - scripts/version.sh
+      - .github/workflows/marketing-website.yml
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --test tests/marketing-website.test.mjs
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: marketing-website
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    # A deployment that has started always finishes; only the newest one waits.
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

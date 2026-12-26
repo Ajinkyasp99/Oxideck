@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OxiDeck — Your Linux laptop, phone and tablet as one</title>
+  <meta name="description" content="OxiDeck joins a Linux laptop with an Android phone and tablet. Answer Claude Code and Codex from the phone, use the laptop's screen from the tablet, and share text and files over your own Wi-Fi.">
+  <meta name="robots" content="max-image-preview:large">
+  <meta name="theme-color" content="#14161a">
+  <link rel="canonical" href="https://ajinkyasp99.github.io/Oxideck/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OxiDeck">
+  <meta property="og:title" content="OxiDeck — Your devices. One deck.">
+  <meta property="og:description" content="Answer your AI agents from the phone, use the laptop's screen from the tablet, and pass text and files between all three.">
+  <meta property="og:url" content="https://ajinkyasp99.github.io/Oxideck/">
+  <meta property="og:image" content="https://ajinkyasp99.github.io/Oxideck/assets/social-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="OxiDeck on a laptop, a tablet and a phone.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./assets/oxideck.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./site.js" defer></script>
+  <script src="./tour.js" defer></script>
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "OxiDeck",
+      "url": "https://ajinkyasp99.github.io/Oxideck/",
+      "description": "Joins a Linux laptop with an Android phone and tablet: AI agent approvals, screen control, a shared shelf and files.",
+      "applicationCategory": "UtilitiesApplication",
+      "operatingSystem": "Linux, Android 16",
+      "softwareVersion": "0.4.0",
+      "downloadUrl": "https://github.com/Ajinkyasp99/Oxideck/releases/latest",
+      "screenshot": "https://ajinkyasp99.github.io/Oxideck/assets/tablet-home.webp",
+      "author": { "@type": "Person", "name": "Ajinkya Patil", "url": "https://github.com/Ajinkyasp99" }
+    }
+  </script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell nav-bar">
+      <button class="menu-toggle" type="button" aria-controls="main-nav" aria-expanded="false" data-menu-toggle hidden>
+        <span aria-hidden="true"></span><span class="visually-hidden">Menu</span>
+      </button>
+      <a class="brand" href="#top"><img src="./assets/oxideck.svg" width="34" height="34" alt="">OxiDeck</a>
+      <nav class="main-nav" id="main-nav" aria-label="Main navigation">
+        <a href="#try">Try it</a>
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#setup">Setup</a>
+        <a href="https://github.com/Ajinkyasp99/Oxideck">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <a class="button button-primary header-download" href="#download">Download <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <p id="status" class="visually-hidden" role="status"></p>
+
+    <section class="tour" data-tour aria-labelledby="hero-title">
+      <div class="tour-stage">
+        <div class="tour-art" aria-hidden="true"></div>
+        <ol class="tour-steps">
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h1 id="hero-title">Your devices. One deck.</h1>
+              <p>OxiDeck joins your Linux laptop, Android phone and tablet. Answer your AI agents, use the laptop’s screen and pass things between all three.</p>
+              <div class="actions"><a class="button button-primary" href="#download">Download</a><a class="button button-secondary" href="#features">All features</a></div>
+            </div>
+            <img src="./assets/tablet-home.webp" width="1600" height="1000" alt="OxiDeck on a tablet: Claude asks to run a command, with Deny and Allow buttons, beside a list of OxiShell projects.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>Step away. Your phone will tell you.</h2>
+              <p>When Claude Code or Codex needs permission, you get an alert. Read the whole request, then tap Allow or Deny.</p>
+            </div>
+            <img class="tall" src="./assets/phone-home.webp" width="720" height="1616" loading="lazy" decoding="async" alt="The phone shows a full command from Claude above Deny and Allow, and two other agents below it.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>Answer in your own words.</h2>
+              <p>Open a running agent, read what it did and type a reply. Esc, Tab, Ctrl+C and the arrow keys are one tap away.</p>
+            </div>
+            <img class="tall" src="./assets/phone-reply.webp" width="720" height="1616" loading="lazy" decoding="async" alt="A Claude Code session on the phone with a typed reply: Remove them when they are read.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>Use the laptop from the sofa.</h2>
+              <p>Watch its screen live, then tap, type, scroll and zoom. Tap a text box and the keyboard opens by itself.</p>
+            </div>
+            <img src="./assets/tablet-screen.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The laptop's screen on the tablet, with Touchpad and Keyboard buttons and a row of laptop keys.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>It works the other way too.</h2>
+              <p>Open your phone or tablet in a window on the laptop and use it with your mouse and keyboard. Volume, lock, Back and Home sit beside it.</p>
+            </div>
+            <img src="./assets/laptop-mirror.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="A phone in a window on the laptop, with a bar of volume, lock, Back, Home and Recents buttons.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>Copy it here. Use it there.</h2>
+              <p>The shelf keeps the last 50 texts, pictures and files on every device. Whatever you copy on the laptop lands there by itself.</p>
+            </div>
+            <img src="./assets/tablet-shelf.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The shelf with a link and a screenshot from the phone, a note from the tablet and a file from the laptop.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>Your home folder, no cable.</h2>
+              <p>Browse the laptop’s files, open one on the tablet, or send photos and documents back.</p>
+            </div>
+            <img src="./assets/tablet-files.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The laptop's Documents folder on the tablet.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>OxiShell comes along.</h2>
+              <p>See every project, tab and terminal from <a href="https://ajinkyasp99.github.io/oxishell/">OxiShell</a>, and which agent is working. Open one and type into it.</p>
+            </div>
+            <img class="tall" src="./assets/phone-oxishell.webp" width="720" height="1616" loading="lazy" decoding="async" alt="Three OxiShell projects on the phone, with Claude and Codex running.">
+          </li>
+          <li class="tour-step">
+            <div class="tour-copy">
+              <h2>No cloud in between.</h2>
+              <p>Your devices talk straight to your laptop, encrypted, on your own Wi-Fi. There is no account to create.</p>
+              <div class="actions"><a class="button button-primary" href="#download">Download</a><a class="button button-secondary" href="#privacy">How it stays private</a></div>
+            </div>
+            <img src="./assets/laptop-app.webp" width="1600" height="1000" loading="lazy" decoding="async" alt="The OxiDeck app on the laptop with a paired phone and tablet, agents and the shelf.">
+          </li>
+        </ol>
+        <a class="tour-skip" href="#try">Skip the tour <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+
+    <section class="section" id="try" tabindex="-1" aria-labelledby="try-title">
+      <div class="shell">
+        <div class="section-heading">
+          <h2 id="try-title">Try it: Claude is waiting</h2>
+          <p>Tap a button on the phone and watch the laptop. This is a replay in your browser, with a sample project.</p>
+        </div>
+        <div class="demo" data-demo>
+          <div class="demo-laptop">
+            <div class="demo-bar"><span>~/projects/atlas-api</span><span data-demo-state>Needs you</span></div>
+            <pre data-demo-terminal tabindex="0" aria-label="Terminal on the laptop"><b>&gt; Remove the old session tables</b>
+
+<i class="ok">●</i> Read migrations/0042_drop_sessions.sql
+<i class="ok">●</i> Bash <b>sqlx migrate run --source migrations</b>
+<span data-demo-line>  Waiting for permission…</span></pre>
+          </div>
+          <div class="demo-phone">
+            <div class="ask" data-demo-ask>
+              <p class="ask-title"><strong>Claude needs you</strong><span>just now</span></p>
+              <p>Remove the old session tables</p>
+              <p class="ask-where">Bash in /home/dev/projects/atlas-api</p>
+              <code>sqlx migrate run --source migrations</code>
+              <div class="ask-buttons">
+                <button type="button" data-demo-answer="deny" disabled>Deny</button>
+                <button type="button" data-demo-answer="allow" disabled>Allow</button>
+              </div>
+            </div>
+            <div class="demo-after" data-demo-after hidden>
+              <p><strong>Remove the old session tables</strong><span data-demo-result></span></p>
+              <button class="button button-secondary" type="button" data-demo-reset>Ask me again</button>
+            </div>
+          </div>
+        </div>
+        <p class="section-note">You can still answer on the laptop. If the phone goes out of range, the agent asks there. No answer never counts as Allow.</p>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="features" tabindex="-1" aria-labelledby="features-title">
+      <div class="shell">
+        <div class="section-heading">
+          <h2 id="features-title">Everything in OxiDeck</h2>
+          <p>One app on the laptop, and one Android app that fits both phone and tablet.</p>
+        </div>
+        <div class="feature-grid">
+          <article class="card feature-card">
+            <img src="./assets/card-agents.webp" width="1190" height="700" loading="lazy" decoding="async" alt="The Agents list on the laptop with one request that needs you, one running and one done.">
+            <div>
+              <h3>AI agents</h3>
+              <ul><li>Claude Code and Codex tasks: running, needs you, done or failed</li><li>Alerts when an agent asks, finishes or fails</li><li>The full command before you allow it, with hidden characters made visible</li><li>Deny straight from the alert; Allow only after you have seen it all</li><li>Replies to agents started with <code>deck claude</code> or <code>deck codex</code></li></ul>
+            </div>
+          </article>
+          <article class="card feature-card">
+            <img src="./assets/card-screen.webp" width="1190" height="700" loading="lazy" decoding="async" alt="The laptop's screen on the tablet.">
+            <div>
+              <h3>Laptop screen</h3>
+              <ul><li>Live picture at up to 4K and 60 frames per second</li><li>Touch it directly, or use the phone as a touchpad</li><li>Ctrl, Alt, Super and ready-made shortcuts</li><li>Three quality levels for slower Wi-Fi</li><li>Skips frames on a slow network instead of falling behind</li></ul>
+            </div>
+          </article>
+          <article class="card feature-card">
+            <img src="./assets/card-shelf.webp" width="1190" height="700" loading="lazy" decoding="async" alt="Links, a screenshot, a file and notes on the shelf.">
+            <div>
+              <h3>Shared shelf</h3>
+              <ul><li>The last 50 items, up to 100 MB each</li><li>Send from any Android app with Share</li><li>Drop files on the laptop window to add them</li><li>Send a screenshot from the phone straight to an agent</li><li>Skips what your password manager marks as a password</li></ul>
+            </div>
+          </article>
+          <article class="card feature-card">
+            <img src="./assets/card-mirror.webp" width="1190" height="700" loading="lazy" decoding="async" alt="A phone shown in a window on the laptop.">
+            <div>
+              <h3>Phone and tablet on the laptop</h3>
+              <ul><li>See and control either one in its own window</li><li>Type with the laptop’s keyboard</li><li>Buttons for volume, lock, unlock, Back, Home and Recents</li><li>Finds the device on the network by itself</li><li>Uses scrcpy and Android’s Wireless debugging</li></ul>
+            </div>
+          </article>
+          <article class="card feature-card">
+            <img src="./assets/card-files.webp" width="1190" height="700" loading="lazy" decoding="async" alt="Folders and documents from the laptop.">
+            <div>
+              <h3>Files</h3>
+              <ul><li>Browse your laptop’s home folder</li><li>Download to the phone, or upload into any folder</li><li>Every copy is checked after it arrives</li><li>A copy that is cut off leaves nothing behind</li><li>Hidden files and other folders stay out of reach</li></ul>
+            </div>
+          </article>
+          <article class="card feature-card">
+            <img src="./assets/card-oxishell.webp" width="1190" height="700" loading="lazy" decoding="async" alt="OxiShell projects with their terminals.">
+            <div>
+              <h3>OxiShell</h3>
+              <ul><li>Projects, tabs and split terminals in one list</li><li>Shows which agent is running or waiting</li><li>Read a terminal and type into it</li><li>Open a new tab in any project</li><li>OxiShell is optional; everything else works without it</li></ul>
+              <a class="text-link" href="https://ajinkyasp99.github.io/oxishell/">Meet OxiShell <span aria-hidden="true">↗</span></a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="privacy" tabindex="-1" aria-labelledby="privacy-title">
+      <div class="shell">
+        <div class="section-heading">
+          <h2 id="privacy-title">Your laptop decides who gets in</h2>
+          <p>A phone that can control your laptop has to be yours. These rules are built in, not settings you have to find.</p>
+        </div>
+        <dl class="rules">
+          <div><dt>Paired devices only</dt><dd>You pair by scanning a code on the laptop. It works once and expires after two minutes.</dd></div>
+          <div><dt>Your own network only</dt><dd>The laptop refuses connections from the internet, VPNs and Docker networks.</dd></div>
+          <div><dt>Encrypted, both ways checked</dt><dd>The app accepts only your laptop’s certificate, and each device signs in with a key that never leaves it.</dd></div>
+          <div><dt>You see who is watching</dt><dd>A sign appears on the laptop when a device opens its screen, with a Disconnect button.</dd></div>
+          <div><dt>Silence is never a yes</dt><dd>If the connection drops or time runs out, the agent asks on the laptop instead.</dd></div>
+          <div><dt>Lost phone, one click</dt><dd>Remove a device on the laptop and all its connections close at once.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section download-section" id="download" tabindex="-1" aria-labelledby="download-title">
+      <div class="shell">
+        <div class="section-heading centered">
+          <h2 id="download-title">Install OxiDeck</h2>
+          <p>Put one app on the laptop and the other on your phone, tablet or both.</p>
+        </div>
+        <div class="download-grid">
+          <article class="card install-card">
+            <div class="install-heading"><h3>Linux laptop</h3><span class="platform-label">x86-64</span></div>
+            <p>Ubuntu 24.04 or later. Screen control and clipboard need an X11 session.</p>
+            <div class="actions install-actions"><a class="button button-primary" href="https://github.com/Ajinkyasp99/Oxideck/releases/latest/download/oxideck_amd64.deb">Download .deb <span aria-hidden="true">↓</span></a></div>
+            <p class="command-label">Run from your download folder</p>
+            <div class="command"><code id="linux-command">sudo apt install ./oxideck_amd64.deb</code><button type="button" data-copy="linux-command" aria-describedby="linux-command" hidden>Copy</button></div>
+          </article>
+          <article class="card install-card">
+            <div class="install-heading"><h3>Android phone or tablet</h3><span class="platform-label">Android 16+</span></div>
+            <p>The same app for both. On a tablet, your agents stay visible beside the open page.</p>
+            <div class="actions install-actions"><a class="button button-primary" href="https://github.com/Ajinkyasp99/Oxideck/releases/latest/download/oxideck.apk">Download .apk <span aria-hidden="true">↓</span></a></div>
+            <p class="install-note">Open this page on the device and tap the button. Android asks once if your browser may install apps.</p>
+          </article>
+        </div>
+        <div class="actions download-links">
+          <a class="text-link" href="https://github.com/Ajinkyasp99/Oxideck/releases">All releases <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/Ajinkyasp99/Oxideck#build-from-source">Build from source <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="setup" tabindex="-1" aria-labelledby="setup-title">
+      <div class="shell">
+        <div class="section-heading">
+          <h2 id="setup-title">From install to your first Allow</h2>
+        </div>
+        <ol class="walkthrough">
+          <li><h3>Start it on the laptop</h3><p>Run this once. OxiDeck then starts at every login.</p><div class="command"><code id="start-command">oxideck-hub install</code><button type="button" data-copy="start-command" aria-describedby="start-command" hidden>Copy</button></div></li>
+          <li><h3>Pair your phone</h3><p>Open OxiDeck on the laptop, choose <strong>Pair your phone or tablet</strong> and scan the code with the Android app.</p></li>
+          <li><h3>Connect your agents</h3><p>Adds OxiDeck to Claude Code and Codex. In Codex, type <code>/hooks</code> once and trust them.</p><div class="command"><code id="hooks-command">oxideck-hub hooks install</code><button type="button" data-copy="hooks-command" aria-describedby="hooks-command" hidden>Copy</button></div></li>
+          <li><h3>Start one you can reply to</h3><p>Use <code>deck codex</code> for Codex. Your phone can then read the session and type into it.</p><div class="command"><code id="deck-command">deck claude</code><button type="button" data-copy="deck-command" aria-describedby="deck-command" hidden>Copy</button></div></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section-tint" id="faq" tabindex="-1" aria-labelledby="faq-title">
+      <div class="shell faq-layout">
+        <div class="section-heading">
+          <h2 id="faq-title">OxiDeck FAQ</h2>
+          <a class="text-link" href="https://github.com/Ajinkyasp99/Oxideck/issues">Ask or report a problem <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="faq-list">
+          <details open><summary>Does it work on Wayland?</summary><p>Partly. Showing the laptop’s screen and picking up what you copy need an X11 session. On Ubuntu, choose <strong>Ubuntu on Xorg</strong> with the gear on the login screen.</p></details>
+          <details><summary>Can I use it away from home?</summary><p>No. The laptop only accepts devices on the same Wi-Fi or cable network. Connections through a VPN or the internet are refused on purpose.</p></details>
+          <details><summary>What do I need to show my phone on the laptop?</summary><p>Install <code>adb</code> and <code>scrcpy</code>, and turn on Wireless debugging in the phone’s developer options. OxiDeck finds the phone and helps you allow the laptop the first time. Nothing else needs this.</p></details>
+          <details><summary>Which AI agents does it support?</summary><p>Claude Code and Codex. Agents that run in OxiShell also show up in its list of projects and terminals.</p></details>
+          <details><summary>What does it change in my agents’ settings?</summary><p>It adds its own hooks beside yours and keeps a copy of each file from before. <code>oxideck-hub hooks uninstall</code> takes them out again.</p></details>
+          <details><summary>Is there an iPhone app?</summary><p>No, only Android 16 or later. On the laptop, OxiDeck runs on Linux.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-layout">
+      <div class="footer-brand">
+        <a class="brand" href="#top"><img src="./assets/oxideck.svg" width="34" height="34" alt="">OxiDeck</a>
+        <p>Runs without an account or telemetry.</p>
+        <p>Made by <a href="https://ajinkyasp99.github.io/portfolio/">Ajinkya Patil</a>.</p>
+      </div>
+      <nav aria-label="Product links">
+        <h2>OxiDeck</h2>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+        <a href="#setup">Setup</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <nav aria-label="Project links">
+        <h2>Project</h2>
+        <a href="https://github.com/Ajinkyasp99/Oxideck">Source code</a>
+        <a href="https://github.com/Ajinkyasp99/Oxideck/releases">Releases</a>
+        <a href="https://github.com/Ajinkyasp99/Oxideck/blob/main/docs/protocol.md">Message format</a>
+      </nav>
+      <a class="sibling" href="https://ajinkyasp99.github.io/oxishell/">
+        <img src="./assets/oxishell.svg" width="44" height="44" alt="">
+        <span><strong>OxiShell</strong>The terminal for your AI agents. Goes well with OxiDeck.</span>
+      </a>
+    </div>
+  </footer>
+</body>
+</html>
