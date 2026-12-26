@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// The key for published builds, given by the release workflow. See docs/RELEASING.md.
+val releaseKeystore: String? = System.getenv("OXIDECK_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
 android {
     namespace = "dev.oxideck.app"
     compileSdk {
@@ -21,14 +24,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("OXIDECK_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("OXIDECK_KEY_ALIAS")
+                keyPassword = System.getenv("OXIDECK_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Much smaller and faster than the debug build.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // The same key as the debug build, so it installs over it and stays paired.
-            signingConfig = signingConfigs.getByName("debug")
+            // On your own computer this is the debug key, so it installs over a debug build and stays paired.
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 

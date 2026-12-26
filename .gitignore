@@ -12,6 +12,9 @@
 *.jks
 *.keystore
 
+# Packages
+/dist/
+
 # Editors
 .idea/
 .vscode/
