@@ -149,6 +149,135 @@ class GesturesTest {
     }
 
     @Test
+    fun pinchingWithOneFingerHeldStillZooms() {
+        touch(touchpad = false) {
+            down(0, Offset(400f, 500f))
+            down(1, Offset(500f, 500f))
+            repeat(10) {
+                updatePointerBy(1, Offset(20f, 6f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        assertTrue("zoom ${view.zoom}", view.zoom > 2f)
+        assertEquals(emptyList<ToHub>(), sent)
+    }
+
+    @Test
+    fun pinchingInZoomsOut() {
+        view = view.zoomed(4f, Offset(500f, 500f), Offset.Zero)
+        touch(touchpad = false) {
+            down(0, Offset(200f, 500f))
+            down(1, Offset(800f, 500f))
+            repeat(10) {
+                updatePointerBy(0, Offset(22f, 0f))
+                updatePointerBy(1, Offset(-22f, 0f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        assertTrue("zoom ${view.zoom}", view.zoom < 2f)
+        assertEquals(emptyList<ToHub>(), sent)
+    }
+
+    @Test
+    fun anUnsteadyTwoFingerTapIsStillARightClick() {
+        touch(touchpad = true) {
+            down(0, Offset(400f, 400f))
+            down(1, Offset(600f, 400f))
+            updatePointerBy(1, Offset(-2f, 1f))
+            move()
+            up(0)
+            up(1)
+        }
+
+        assertEquals(click(Right), sent)
+    }
+
+    @Test
+    fun aPinchThatStartsAsASlideStillZooms() {
+        touch(touchpad = false) {
+            down(0, Offset(400f, 500f))
+            down(1, Offset(500f, 500f))
+            repeat(3) {
+                updatePointerBy(0, Offset(0f, 15f))
+                updatePointerBy(1, Offset(0f, 15f))
+                move()
+            }
+            repeat(10) {
+                updatePointerBy(0, Offset(-20f, 0f))
+                updatePointerBy(1, Offset(20f, 0f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        assertTrue("zoom ${view.zoom}", view.zoom > 2f)
+    }
+
+    @Test
+    fun slidingTwoFingersMovesAZoomedPictureBeforeItScrolls() {
+        view = view.zoomed(2f, Offset(500f, 500f), Offset.Zero)
+        touch(touchpad = false) {
+            down(0, Offset(400f, 500f))
+            down(1, Offset(600f, 500f))
+            repeat(4) {
+                updatePointerBy(0, Offset(0f, -50f))
+                updatePointerBy(1, Offset(0f, -50f))
+                move()
+            }
+        }
+
+        assertEquals(-500f, view.area.left, 1f)
+        assertTrue("${view.area.top}", view.area.top < -600f)
+        assertEquals(emptyList<ToHub>(), sent)
+    }
+
+    @Test
+    fun slidingFurtherThanTheEdgeOfAZoomedPictureScrolls() {
+        view = view.zoomed(2f, Offset(500f, 1000f), Offset.Zero)
+        touch(touchpad = false) {
+            down(0, Offset(400f, 800f))
+            down(1, Offset(600f, 800f))
+            repeat(10) {
+                updatePointerBy(0, Offset(0f, -50f))
+                updatePointerBy(1, Offset(0f, -50f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        assertEquals(-1000f, view.area.top, 1f)
+        assertTrue("$sent", sent.filterIsInstance<Scroll>().sumOf { it.y } > 0)
+    }
+
+    @Test
+    fun touchpadModeAlwaysScrollsBecauseThePictureFollowsThePointer() {
+        view = view.zoomed(2f, Offset(500f, 500f), Offset.Zero)
+        val before = view
+        touch(touchpad = true) {
+            down(0, Offset(400f, 800f))
+            down(1, Offset(600f, 800f))
+            repeat(10) {
+                updatePointerBy(0, Offset(0f, -50f))
+                updatePointerBy(1, Offset(0f, -50f))
+                move()
+            }
+            up(0)
+            up(1)
+        }
+
+        assertEquals(before, view)
+        assertTrue("$sent", sent.filterIsInstance<Scroll>().sumOf { it.y } > 0)
+    }
+
+    @Test
     fun touchpadMovesThePointerAndTapsWhereItIs() {
         touch(touchpad = true) {
             down(Offset(100f, 100f))

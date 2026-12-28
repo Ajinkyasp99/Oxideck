@@ -71,9 +71,9 @@ fun ControlScreen(onBack: () -> Unit) {
             )
             if (xiaomi) {
                 Step(
-                    "For the best mouse control",
-                    "Also turn on USB debugging (Security settings) in Developer options, then restart this " +
-                        "device. Without it, the mouse stays inside the window until you press the left Alt key.",
+                    "If the mouse gets stuck in the window",
+                    "Press the left Alt key to get it back. So that it doesn't happen again, turn on USB debugging " +
+                        "(Security settings) in Developer options, then restart this device.",
                 )
             }
         }

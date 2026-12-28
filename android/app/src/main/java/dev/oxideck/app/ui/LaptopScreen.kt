@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.currentStateAsState
 import dev.oxideck.app.R
 import dev.oxideck.app.app
 import dev.oxideck.app.link.HubSocket
+import dev.oxideck.app.link.Monitor
 import dev.oxideck.app.link.Quality
 import dev.oxideck.app.link.ScreenEnd
 import dev.oxideck.app.link.ToHub
@@ -114,6 +115,8 @@ private val SHORTCUTS = listOf(
 fun LaptopScreen(onBack: () -> Unit) {
     val laptop = LocalContext.current.app.laptop
     var quality by rememberSaveable { mutableStateOf(Quality.Medium) }
+    var monitor by rememberSaveable { mutableStateOf<String?>(null) }
+    var monitors by remember { mutableStateOf(emptyList<Monitor>()) }
     var touchpad by rememberSaveable { mutableStateOf(false) }
     var keyboard by rememberSaveable { mutableStateOf(false) }
     // Opened by a tap on a text field, so a tap somewhere else closes it again.
@@ -137,7 +140,8 @@ fun LaptopScreen(onBack: () -> Unit) {
         if (wasVisible && !keyboardVisible) keyboard = false
         wasVisible = keyboardVisible
     }
-    LaunchedEffect(space, picture) {
+    // Two monitors can have the same size, so the size alone doesn't tell that the picture is another one.
+    LaunchedEffect(space, picture, monitor) {
         view = if (space.minDimension > 0 && picture.minDimension > 0) {
             (view?.copy(picture = picture) ?: View(space, picture)).withSpace(space, pointer, margin)
         } else {
@@ -147,6 +151,16 @@ fun LaptopScreen(onBack: () -> Unit) {
 
     fun send(message: ToHub) {
         socket?.send(message)
+    }
+
+    fun show(chosen: String?) {
+        if (chosen == monitor) return
+        monitor = chosen
+        // The old picture and its zoom mean nothing on another monitor.
+        picture = Size.Zero
+        view = null
+        pointer = Offset(0.5f, 0.5f)
+        send(ToHub.SetMonitor(chosen))
     }
 
     fun press(key: String) {
@@ -159,6 +173,10 @@ fun LaptopScreen(onBack: () -> Unit) {
     }
 
     val menus = @Composable {
+        if (monitors.size > 1) {
+            val choices = listOf(null) + monitors.map { it.name }
+            Menu(monitorLabel(monitor), choices.map(::monitorLabel)) { show(choices[it]) }
+        }
         Menu("Shortcuts", SHORTCUTS.map { it.first }) { send(ToHub.Keys(SHORTCUTS[it].second)) }
         Menu(quality.name, Quality.entries.map { it.name }) {
             quality = Quality.entries[it]
@@ -217,14 +235,18 @@ fun LaptopScreen(onBack: () -> Unit) {
                         while (true) {
                             try {
                                 withContext(Dispatchers.IO) { laptop.openConnection() }.use { opened ->
-                                    opened.send(ToHub.StartScreen(quality))
+                                    opened.send(ToHub.StartScreen(quality, monitor))
                                     socket = opened
                                     playScreen(
                                         opened,
                                         surface,
-                                        onSize = { width, height ->
+                                        onStarted = {
                                             failures = 0
-                                            picture = Size(width.toFloat(), height.toFloat())
+                                            // All of them again, if the chosen one was unplugged.
+                                            if (monitor != it.monitor) view = null
+                                            monitor = it.monitor
+                                            monitors = it.monitors
+                                            picture = Size(it.width.toFloat(), it.height.toFloat())
                                         },
                                         onTextField = { focused ->
                                             if (focused != keyboard && (focused || openedByTap)) {
@@ -325,6 +347,13 @@ private fun Switch(label: String, on: Boolean, modifier: Modifier, onClick: () -
             if (on) colors.onPrimaryContainer else colors.onSurface,
         ),
     ) { Text(label) }
+}
+
+/** Laptops name their own display after the kind of cable inside. */
+internal fun monitorLabel(name: String?): String = when {
+    name == null -> "All screens"
+    listOf("eDP", "LVDS", "DSI").any { name.startsWith(it) } -> "Laptop screen"
+    else -> name
 }
 
 /** A key like on a keyboard. [held] fills it with colour. */

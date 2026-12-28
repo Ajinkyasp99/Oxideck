@@ -37,11 +37,16 @@ sealed interface ToHub {
 
     @Serializable
     @SerialName("start_screen")
-    data class StartScreen(val quality: Quality) : ToHub
+    data class StartScreen(val quality: Quality, val monitor: String?) : ToHub
 
     @Serializable
     @SerialName("set_quality")
     data class SetQuality(val quality: Quality) : ToHub
+
+    /** Shows one of the laptop's monitors, or all of them. */
+    @Serializable
+    @SerialName("set_monitor")
+    data class SetMonitor(val monitor: String?) : ToHub
 
     @Serializable
     @SerialName("shown")
@@ -191,7 +196,14 @@ sealed interface FromHub {
 
     @Serializable
     @SerialName("screen_started")
-    data class ScreenStarted(val width: Int, val height: Int) : FromHub
+    data class ScreenStarted(
+        val width: Int,
+        val height: Int,
+        /** The monitor in the picture, or null for all of them. */
+        val monitor: String? = null,
+        /** From left to right. An older hub doesn't send them. */
+        val monitors: List<Monitor> = emptyList(),
+    ) : FromHub
 
     /** Whether a tap ended up in something that can be typed into. */
     @Serializable
@@ -365,6 +377,9 @@ enum class ItemKind {
     @SerialName("file")
     File,
 }
+
+@Serializable
+data class Monitor(val name: String)
 
 @Serializable
 data class Battery(val percent: Int, val charging: Boolean)

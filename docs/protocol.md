@@ -47,8 +47,8 @@ These turn the connection into one with a single job, so each needs its own conn
 
 ## Screen
 
-1. The device sends `start_screen` with `quality` (`low`, `medium` or `high`).
-2. The hub sends `screen_started` with `width` and `height`, again whenever the size changes.
+1. The device sends `start_screen` with `quality` (`low`, `medium` or `high`) and optionally `monitor`, the name of the monitor to show. Without it, or with `null`, the picture has all of them.
+2. The hub sends `screen_started` with `width` and `height`, `monitor` (the one in the picture, or `null` for all) and `monitors`, a list with the `name` of each from left to right. It sends this again whenever any of it changes. If the chosen monitor is unplugged, the picture has all of them again.
 3. Every binary message is one H.264 frame: one byte that is 1 for a key frame, then the data.
 4. The device answers every frame with `shown`. The hub sends at most 3 frames ahead and skips the rest, so a slow network causes fewer frames instead of delay.
 5. `screen_ended` has a `reason`: `disconnected_on_laptop` or `capture_failed`.
@@ -56,11 +56,11 @@ These turn the connection into one with a single job, so each needs its own conn
 
 While nothing on the screen changes, the hub sends only about one frame per second.
 
-The device can also send `set_quality`, and input:
+The device can also send `set_quality`, `set_monitor` with `monitor` (a name or `null`), and input:
 
 | Message | Meaning |
 |---|---|
-| `move_to` with `x`, `y` | Pointer position, from 0 to 1 |
+| `move_to` with `x`, `y` | Pointer position in the picture, from 0 to 1 |
 | `button` with `button`, `down` | `left`, `middle` or `right` |
 | `scroll` with `x`, `y` | Wheel steps, positive is right and down |
 | `text` with `text` | Types it as it is |

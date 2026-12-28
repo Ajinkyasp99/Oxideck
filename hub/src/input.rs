@@ -1,9 +1,11 @@
 //! Mouse and keyboard input on the laptop, through the X server's test extension.
 
+use crate::hub::lock;
+use crate::monitors::Area;
 use crate::protocol::{InputMessage, MouseButton};
 use anyhow::{Context, Result};
 use std::collections::{HashMap, HashSet};
-use std::sync::mpsc;
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 use x11rb::connection::Connection;
@@ -24,19 +26,13 @@ const RETURN: u32 = 0xff0d;
 const TAB: u32 = 0xff09;
 const SHIFT: u32 = 0xffe1;
 
-pub fn screen_size(display: &str) -> Result<(u32, u32)> {
-    let (x, screen) = x11rb::connect(Some(display))?;
-    let root = x.setup().roots[screen].root;
-    let size = x.get_geometry(root)?.reply()?;
-    Ok((size.width.into(), size.height.into()))
-}
-
 /// Applies input in order on its own thread. Lets go of everything when dropped.
 pub struct InputThread(mpsc::Sender<InputMessage>);
 
 impl InputThread {
-    pub fn start(display: &str) -> Result<Self> {
-        let mut input = Input::connect(display)?;
+    /// Pointer positions are inside `shown`. Without a picture they mean nothing and are ignored.
+    pub fn start(display: &str, shown: Arc<Mutex<Option<Area>>>) -> Result<Self> {
+        let mut input = Input::connect(display, shown)?;
         let (sender, messages) = mpsc::channel();
         thread::spawn(move || {
             for message in messages {
@@ -57,6 +53,7 @@ impl InputThread {
 struct Input {
     x: RustConnection,
     root: u32,
+    shown: Arc<Mutex<Option<Area>>>,
     /// Key code for each symbol, and whether it needs Shift.
     keys: HashMap<u32, (u8, bool)>,
     symbols_per_key: u8,
@@ -66,7 +63,7 @@ struct Input {
 }
 
 impl Input {
-    fn connect(display: &str) -> Result<Self> {
+    fn connect(display: &str, shown: Arc<Mutex<Option<Area>>>) -> Result<Self> {
         let (x, screen) = x11rb::connect(Some(display))?;
         let root = x.setup().roots[screen].root;
         let (first, last) = (x.setup().min_keycode, x.setup().max_keycode);
@@ -89,6 +86,7 @@ impl Input {
             symbols_per_key: map.keysyms_per_keycode,
             x,
             root,
+            shown,
             keys,
             spare,
             held: HashSet::new(),
@@ -104,15 +102,17 @@ impl Input {
     fn apply(&mut self, message: InputMessage) -> Result<()> {
         match message {
             InputMessage::MoveTo { x, y } => {
-                let screen = self.x.get_geometry(self.root)?.reply()?;
-                let at = |part: f32, size: u16| {
-                    (part.clamp(0.0, 1.0) * f32::from(size - 1)).round() as i16
+                let Some(shown) = *lock(&self.shown) else {
+                    return Ok(());
+                };
+                let at = |part: f32, start: i16, size: u16| {
+                    start + (part.clamp(0.0, 1.0) * f32::from(size - 1)).round() as i16
                 };
                 self.fake(
                     MOTION_NOTIFY_EVENT,
                     0,
-                    at(x, screen.width),
-                    at(y, screen.height),
+                    at(x, shown.x, shown.width),
+                    at(y, shown.y, shown.height),
                 )?;
             }
             InputMessage::Button { button, down } => {

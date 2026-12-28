@@ -52,6 +52,9 @@ pub enum ClientMessage {
     /// Turns this connection into a screen connection.
     StartScreen {
         quality: Quality,
+        /// The name of the monitor to show, or nothing for all of them.
+        #[serde(default)]
+        monitor: Option<String>,
     },
     /// Turns this connection into a file download.
     Download {
@@ -140,6 +143,9 @@ pub enum ScreenMessage {
     SetQuality {
         quality: Quality,
     },
+    SetMonitor {
+        monitor: Option<String>,
+    },
     #[serde(untagged)]
     Input(InputMessage),
 }
@@ -147,7 +153,7 @@ pub enum ScreenMessage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum InputMessage {
-    /// Puts the pointer somewhere. 0 to 1, from the top left corner.
+    /// Puts the pointer somewhere on the picture. 0 to 1, from the top left corner.
     MoveTo {
         x: f32,
         y: f32,
@@ -206,6 +212,9 @@ pub enum HubMessage {
     ScreenStarted {
         width: u32,
         height: u32,
+        /// The monitor in the picture, or nothing for all of them.
+        monitor: Option<String>,
+        monitors: Vec<MonitorInfo>,
     },
     /// Sent after every left click: whether something that can be typed into has the keyboard now.
     TextField {
@@ -265,6 +274,13 @@ pub enum HubMessage {
     Error {
         message: String,
     },
+}
+
+/// One of the laptop's monitors.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MonitorInfo {
+    /// The name of its connector, such as `eDP-1`.
+    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

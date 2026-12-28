@@ -52,6 +52,15 @@ class ViewTest {
     }
 
     @Test
+    fun aZoomedPictureCanBeMovedUpToItsEdge() {
+        val zoomed = View(Size(1000f, 1000f), Size(1000f, 1000f)).zoomed(2f, Offset(500f, 500f), Offset.Zero)
+
+        assertNear(Offset(-400f, -600f), zoomed.moved(Offset(100f, -100f)).area.topLeft)
+        assertNear(Offset(0f, -1000f), zoomed.moved(Offset(900f, -900f)).area.topLeft)
+        assertEquals(view.area, view.moved(Offset(50f, 50f)).area)
+    }
+
+    @Test
     fun theKeyboardDoesNotShrinkThePictureAndKeepsThePointerInSight() {
         val wide = View(space = Size(1920f, 1080f), picture = Size(1920f, 1080f))
         val pointer = Offset(0.5f, 0.9f)
