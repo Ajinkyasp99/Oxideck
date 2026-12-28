@@ -9,6 +9,7 @@ use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::Message;
 use x11rb::connection::Connection as _;
 use x11rb::protocol::Event;
+use x11rb::protocol::randr::{ConnectionExt as _, MonitorInfo};
 use x11rb::protocol::xproto::*;
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -119,9 +120,11 @@ async fn streams_the_screen_and_waits_for_a_slow_device() {
 
     let started = start_screen(&mut connection, "low").await;
     assert_eq!(
-        started,
-        json!({"type": "screen_started", "width": 1280, "height": 720})
+        (&started["width"], &started["height"]),
+        (&json!(1280), &json!(720))
     );
+    assert_eq!(started["monitor"], Value::Null);
+    assert_eq!(started["monitors"].as_array().unwrap().len(), 1);
     for number in 0..MAX_IN_TRANSIT {
         let frame = next_frame(&mut connection).await;
         assert_eq!(
@@ -151,8 +154,8 @@ async fn quality_can_change_while_watching() {
 
     let started = next_text(&mut connection).await;
     assert_eq!(
-        started,
-        json!({"type": "screen_started", "width": 1600, "height": 900})
+        (&started["width"], &started["height"]),
+        (&json!(1600), &json!(900))
     );
     assert_eq!(next_frame(&mut connection).await[0], 1);
 }
@@ -354,4 +357,140 @@ async fn a_still_screen_is_hardly_sent_but_every_change_is_at_once() {
         moving >= 15,
         "only {moving} frames while the pointer moved for a second"
     );
+}
+
+/// Splits the virtual screen into a left monitor of 1000 x 900 and a right one of 600 x 900.
+struct TwoMonitors {
+    x: RustConnection,
+    root: u32,
+}
+
+impl TwoMonitors {
+    fn split(display: &str) -> Self {
+        let (x, screen) = x11rb::connect(Some(display)).unwrap();
+        let root = x.setup().roots[screen].root;
+        let whole = x.randr_get_monitors(root, true).unwrap().reply().unwrap();
+        // The left one takes over the real output, otherwise that stays a monitor of its own.
+        let outputs = whole.monitors[0].outputs.clone();
+        let monitors = Self { x, root };
+        monitors.set("left", 0, 1000, outputs);
+        monitors.set("right", 1000, 600, Vec::new());
+        monitors
+    }
+
+    fn atom(&self, name: &str) -> u32 {
+        let atom = self.x.intern_atom(false, name.as_bytes()).unwrap();
+        atom.reply().unwrap().atom
+    }
+
+    fn set(&self, name: &str, x: i16, width: u16, outputs: Vec<u32>) {
+        let monitor = MonitorInfo {
+            name: self.atom(name),
+            primary: false,
+            automatic: false,
+            x,
+            y: 0,
+            width,
+            height: 900,
+            width_in_millimeters: 300,
+            height_in_millimeters: 200,
+            outputs,
+        };
+        let set = self.x.randr_set_monitor(self.root, monitor).unwrap();
+        set.check().unwrap();
+    }
+
+    fn unplug(&self, name: &str) {
+        let name = self.atom(name);
+        let delete = self.x.randr_delete_monitor(self.root, name).unwrap();
+        delete.check().unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn one_of_several_monitors_can_be_watched_and_controlled() {
+    let screen = Screen::start();
+    let _monitors = TwoMonitors::split(&screen.display);
+    let target = Target::open(&screen.display);
+    let hub = start_hub_with_display(&screen.display).await;
+    let (_device, mut connection) = hub.pair().await;
+
+    let all = start_screen(&mut connection, "medium").await;
+    assert_eq!(
+        all,
+        json!({
+            "type": "screen_started", "width": 1600, "height": 900, "monitor": null,
+            "monitors": [{"name": "left"}, {"name": "right"}],
+        })
+    );
+
+    for (monitor, width, middle) in [
+        (json!("right"), 600, 1300),
+        (json!("left"), 1000, 500),
+        (Value::Null, 1600, 800),
+    ] {
+        connection
+            .send(json!({"type": "set_monitor", "monitor": monitor}))
+            .await;
+        let started = next_text(&mut connection).await;
+        assert_eq!(started["monitor"], monitor);
+        assert_eq!(
+            (&started["width"], &started["height"]),
+            (&json!(width), &json!(900))
+        );
+        assert_eq!(next_frame(&mut connection).await[0], 1);
+
+        connection
+            .send(json!({"type": "move_to", "x": 0.5, "y": 0.5}))
+            .await;
+        for down in [true, false] {
+            connection
+                .send(json!({"type": "button", "button": "right", "down": down}))
+                .await;
+        }
+        let Event::ButtonPress(press) = target.next_event() else {
+            panic!("expected a click");
+        };
+        assert!(
+            press.root_x.abs_diff(middle) <= 1,
+            "{} on {monitor}",
+            press.root_x
+        );
+        target.next_event(); // the release
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_monitor_can_be_chosen_at_the_start() {
+    let screen = Screen::start();
+    let _monitors = TwoMonitors::split(&screen.display);
+    let hub = start_hub_with_display(&screen.display).await;
+    let (_device, mut connection) = hub.pair().await;
+
+    let started = connection
+        .ask(json!({"type": "start_screen", "quality": "medium", "monitor": "right"}))
+        .await;
+
+    assert_eq!(
+        (&started["monitor"], &started["width"]),
+        (&json!("right"), &json!(600))
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn everything_is_shown_again_when_the_monitor_is_unplugged() {
+    let screen = Screen::start();
+    let monitors = TwoMonitors::split(&screen.display);
+    let hub = start_hub_with_display(&screen.display).await;
+    let (_device, mut connection) = hub.pair().await;
+    connection
+        .ask(json!({"type": "start_screen", "quality": "medium", "monitor": "right"}))
+        .await;
+
+    monitors.unplug("right");
+
+    let started = next_text(&mut connection).await;
+    assert_eq!(started["monitor"], Value::Null);
+    assert_eq!(started["width"], 1600);
+    assert_eq!(started["monitors"], json!([{"name": "left"}]));
 }

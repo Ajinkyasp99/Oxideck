@@ -3,6 +3,7 @@
 use crate::buttons::{self, Key};
 use crate::local::{Answer, Request, ask};
 use crate::protocol::DeviceKind;
+use crate::touch::Touch;
 use anyhow::{Context, Result, bail, ensure};
 use futures_util::{StreamExt, stream};
 use gtk4::prelude::*;
@@ -121,13 +122,28 @@ async fn show(
     let may_press = press
         .await?
         .is_ok_and(|answer| !answer.contains("Exception"));
-    let title = title(name, may_press);
+    let touch = if may_press {
+        None
+    } else {
+        let serial = serial.to_owned();
+        let touch = runtime.spawn(async move { Touch::start(&serial).await });
+        touch
+            .await?
+            .inspect_err(|error| eprintln!("the mouse stays inside the window: {error:#}"))
+            .ok()
+    };
+    let mouse = match touch {
+        _ if may_press => Mouse::Clicks,
+        Some(_) => Mouse::Touches,
+        None => Mouse::Locked,
+    };
+    let title = title(name, mouse);
     let others = buttons::windows_named(&title).unwrap_or_default();
     let mut scrcpy = {
         let _runtime = runtime.enter();
         Command::new("scrcpy")
             .args(["--serial", serial])
-            .args(show_options(may_press))
+            .args(show_options(mouse))
             .arg(format!("--window-title={title}"))
             .spawn()
             .context("scrcpy is not installed")?
@@ -146,6 +162,9 @@ async fn show(
         window = new_window(&title, &others) => window,
     };
     shown.set(Some(window));
+    if let Some(touch) = touch {
+        runtime.spawn(touch.follow(window, keys.clone()));
+    }
     let bar = buttons::open(app, window, &keys);
     let status = closed.await;
     shown.set(None);
@@ -247,22 +266,35 @@ fn command(key: Key, may_press: bool) -> String {
     )
 }
 
-fn title(name: &str, may_press: bool) -> String {
-    if may_press {
-        name.to_owned()
-    } else {
+/// How the laptop's mouse works on the device.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Mouse {
+    /// scrcpy clicks.
+    Clicks,
+    /// [`Touch`] does it, where the device refuses clicks. Xiaomi only allows them after another
+    /// setting and a restart.
+    Touches,
+    /// scrcpy acts as a real mouse. That always works, but the mouse stays inside the window.
+    Locked,
+}
+
+fn title(name: &str, mouse: Mouse) -> String {
+    if mouse == Mouse::Locked {
         format!("{name} (press the left Alt key to get the mouse back)")
+    } else {
+        name.to_owned()
     }
 }
 
 /// Without audio, because scrcpy would silence the device itself. The limits keep a tablet with a
 /// large and fast display from keeping the laptop busy.
-fn show_options(may_press: bool) -> Vec<&'static str> {
+fn show_options(mouse: Mouse) -> Vec<&'static str> {
     let mut options = vec!["--no-audio", "--max-size=1920", "--max-fps=60"];
-    if !may_press {
-        // Xiaomi only allows it after another setting and a restart. A mouse and a keyboard that
-        // look like real ones always work, but the mouse stays inside the window.
-        options.extend(["--mouse=uhid", "--keyboard=uhid"]);
+    // A keyboard that looks like a real one works where key presses are refused.
+    match mouse {
+        Mouse::Clicks => {}
+        Mouse::Touches => options.extend(["--mouse=disabled", "--keyboard=uhid"]),
+        Mouse::Locked => options.extend(["--mouse=uhid", "--keyboard=uhid"]),
     }
     options
 }
@@ -379,7 +411,7 @@ async fn pair(wanted: &Wanted, code: &str) -> Result<()> {
     Ok(())
 }
 
-async fn adb(args: &[&str]) -> Result<String> {
+pub(crate) async fn adb(args: &[&str]) -> Result<String> {
     let run = Command::new("adb").args(args).kill_on_drop(true).output();
     let output = timeout(ADB_LIMIT, run)
         .await
@@ -641,17 +673,16 @@ mod tests {
     }
 
     #[test]
-    fn acts_as_a_real_mouse_where_the_device_refuses_key_presses() {
-        assert!(
-            !show_options(true)
-                .iter()
-                .any(|option| option.contains("uhid"))
-        );
-        assert_eq!(title("Pad", true), "Pad");
+    fn the_mouse_is_only_locked_where_nothing_else_works() {
+        for mouse in [Mouse::Clicks, Mouse::Touches] {
+            assert!(!show_options(mouse).contains(&"--mouse=uhid"));
+            assert_eq!(title("Pad", mouse), "Pad");
+        }
+        assert!(show_options(Mouse::Touches).contains(&"--keyboard=uhid"));
 
-        let refused = show_options(false);
-        assert!(refused.contains(&"--mouse=uhid") && refused.contains(&"--keyboard=uhid"));
-        assert!(title("Pad", false).contains("left Alt"));
+        let locked = show_options(Mouse::Locked);
+        assert!(locked.contains(&"--mouse=uhid") && locked.contains(&"--keyboard=uhid"));
+        assert!(title("Pad", Mouse::Locked).contains("left Alt"));
     }
 
     #[test]

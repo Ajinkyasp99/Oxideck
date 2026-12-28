@@ -27,7 +27,7 @@ class ScreenEndedException(val reason: ScreenEnd) : IOException("ended: $reason"
 suspend fun playScreen(
     socket: HubSocket,
     surface: Surface,
-    onSize: (width: Int, height: Int) -> Unit,
+    onStarted: (FromHub.ScreenStarted) -> Unit,
     onTextField: (focused: Boolean) -> Unit,
 ): Unit = withContext(Dispatchers.IO) {
     var size = FromHub.ScreenStarted(0, 0)
@@ -40,7 +40,7 @@ suspend fun playScreen(
                         decoder?.stop()
                         decoder = null
                         size = message
-                        onSize(message.width, message.height)
+                        onStarted(message)
                     }
                     is FromHub.TextField -> onTextField(message.focused)
                     is FromHub.ScreenEnded -> throw ScreenEndedException(message.reason)

@@ -29,7 +29,7 @@ tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_
 tokio-tungstenite = "0.30.0"
 toml = "1.2.3"
 vt100 = "0.18.1"
-x11rb = { version = "0.14.0", features = ["damage", "randr", "res", "screensaver", "xfixes", "xtest"] }
+x11rb = { version = "0.14.0", features = ["damage", "randr", "res", "screensaver", "xfixes", "xinput", "xtest"] }
 zbus = { version = "6.9.0", default-features = false, features = ["tokio"] }
 
 [dev-dependencies]

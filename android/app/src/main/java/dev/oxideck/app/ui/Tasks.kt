@@ -1,7 +1,7 @@
 package dev.oxideck.app.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -18,17 +19,25 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -50,20 +59,48 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+/** Which agents the list shows. */
+private enum class Shown(val label: String) { All("All"), Active("Active"), Finished("Finished") }
+
+private val Task.active get() = state == TaskState.Running || state == TaskState.Waiting
+
 /** What the agents on the laptop are doing. */
 @Composable
 fun TaskList(connected: Boolean, onOpenSession: (String) -> Unit, onOpenPane: (id: Long, title: String) -> Unit) {
     val laptop = LocalContext.current.app.laptop
     val tasks by laptop.tasks.collectAsStateWithLifecycle()
     val sessions by laptop.sessions.collectAsStateWithLifecycle()
+    AgentList(tasks, sessions, connected, onOpenSession, onOpenPane)
+}
+
+@Composable
+internal fun AgentList(
+    tasks: List<Task>,
+    sessions: List<Session>,
+    connected: Boolean,
+    onOpenSession: (String) -> Unit,
+    onOpenPane: (id: Long, title: String) -> Unit,
+) {
+    var shown by rememberSaveable { mutableStateOf(Shown.All) }
+    var reading by rememberSaveable { mutableStateOf<String?>(null) }
     val open = sessions.map { it.id }.toSet()
     // An agent that was just started has no task yet.
     val fresh = sessions.filter { session -> tasks.none { it.session == session.id } }
 
     val (asking, others) = tasks.partition { it.approvals.isNotEmpty() }
+    val (active, finished) = others.partition { it.active }
+
+    fun opener(task: Task): (() -> Unit)? {
+        val session = task.session?.takeIf { it in open }
+        return when {
+            session != null -> ({ onOpenSession(session) })
+            task.pane != null -> ({ onOpenPane(task.pane, "${task.agent.label} · ${task.folder.substringAfterLast('/')}") })
+            else -> null
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        asking.forEach { ApprovalCard(it, connected) }
+        asking.forEach { key(it.id) { ApprovalCard(it, connected) } }
         Text("Agents", Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleLarge)
         if (others.isEmpty() && fresh.isEmpty()) {
             Text(
@@ -71,16 +108,51 @@ fun TaskList(connected: Boolean, onOpenSession: (String) -> Unit, onOpenPane: (i
                 Modifier.padding(horizontal = 4.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        } else {
+            ShownTabs(shown, active.size + fresh.size, finished.size) { shown = it }
         }
-        fresh.forEach { FreshSession(it, connected) { onOpenSession(it.id) } }
-        others.sortedByDescending { it.state == TaskState.Waiting }.forEach { task ->
-            val session = task.session?.takeIf { it in open }
-            val onOpen: (() -> Unit)? = when {
-                session != null -> ({ onOpenSession(session) })
-                task.pane != null -> ({ onOpenPane(task.pane, "${task.agent.label} · ${task.folder.substringAfterLast('/')}") })
-                else -> null
+        if (shown != Shown.Finished) {
+            fresh.forEach { key(it.id) { FreshSession(it, connected) { onOpenSession(it.id) } } }
+        }
+        val listed = when (shown) {
+            Shown.All -> others
+            Shown.Active -> active
+            Shown.Finished -> finished
+        }
+        listed.sortedByDescending { it.state == TaskState.Waiting }.forEach { task ->
+            key(task.id) { TaskCard(task, connected, opener(task)) { reading = task.id } }
+        }
+    }
+
+    others.find { it.id == reading }?.let { task ->
+        val onOpen = opener(task)
+        TaskSheet(
+            task,
+            connected,
+            onOpen = onOpen?.let {
+                {
+                    reading = null
+                    it()
+                }
+            },
+            onClose = { reading = null },
+        )
+    }
+}
+
+@Composable
+private fun ShownTabs(shown: Shown, active: Int, finished: Int, onShow: (Shown) -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Shown.entries.forEach { choice ->
+            val count = when (choice) {
+                Shown.All -> active + finished
+                Shown.Active -> active
+                Shown.Finished -> finished
             }
-            TaskCard(task, connected, onOpen)
+            FilterChip(choice == shown, { onShow(choice) }, { Text("${choice.label} $count") })
         }
     }
 }
@@ -114,46 +186,16 @@ internal fun ApprovalCard(task: Task, connected: Boolean) {
     }
 }
 
+/** One agent, always small. Its whole answer is in the [TaskSheet]. */
 @Composable
-private fun TaskCard(task: Task, connected: Boolean, onOpen: (() -> Unit)?) {
-    var expanded by remember { mutableStateOf(false) }
+private fun TaskCard(task: Task, connected: Boolean, onOpen: (() -> Unit)?, onRead: () -> Unit) {
     val waiting = task.state == TaskState.Waiting
     val colors = MaterialTheme.colorScheme
-    val (word, color) = when (task.state) {
-        TaskState.Running -> "Running" to colors.primary
-        TaskState.Waiting -> "Needs you" to colors.primary
-        TaskState.Done -> "Done" to Good
-        TaskState.Failed -> "Failed" to colors.error
-        TaskState.Stopped -> "Stopped" to colors.onSurfaceVariant
-    }
-    Card(colors = CardDefaults.cardColors(if (waiting) colors.primaryContainer else colors.surfaceContainer)) {
-        Column(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Dot(color)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        task.title.ifEmpty { "Untitled task" },
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = if (expanded) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${task.agent.label} · ${task.folder.substringAfterLast('/')} · ${ago(task.updated)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(word, color = color, style = MaterialTheme.typography.labelLarge)
-            }
-            if (!expanded && !waiting) return@Column
-            if (task.detail.isNotEmpty() && expanded) {
-                Box(Modifier.padding(top = 10.dp)) { Blocks(remember(task.detail) { markdownBlocks(task.detail) }, markdown = true) }
-            } else if (task.detail.isNotEmpty()) {
+    Card(onRead, colors = CardDefaults.cardColors(if (waiting) colors.primaryContainer else colors.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            TaskHeader(task, titleLines = 1)
+            if (!waiting) return@Column
+            if (task.detail.isNotEmpty()) {
                 Text(
                     styled(task.detail, markdown = true),
                     Modifier.padding(top = 10.dp),
@@ -163,8 +205,72 @@ private fun TaskCard(task: Task, connected: Boolean, onOpen: (() -> Unit)?) {
             }
             if (onOpen != null) {
                 FilledTonalButton(onOpen, Modifier.padding(top = 10.dp), connected) { Text("Open and reply") }
-            } else if (waiting) {
+            } else {
                 Text("Answer it on the laptop.", Modifier.padding(top = 10.dp), color = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskHeader(task: Task, titleLines: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val (word, color) = when (task.state) {
+        TaskState.Running -> "Running" to colors.primary
+        TaskState.Waiting -> "Needs you" to colors.primary
+        TaskState.Done -> "Done" to Good
+        TaskState.Failed -> "Failed" to colors.error
+        TaskState.Stopped -> "Stopped" to colors.onSurfaceVariant
+    }
+    Row(modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Dot(color)
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title.ifEmpty { "Untitled task" },
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = titleLines,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "${task.agent.label} · ${task.folder.substringAfterLast('/')} · ${ago(task.updated)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(word, color = color, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The whole answer. Only the answer scrolls, so the button below it is always in reach. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TaskSheet(task: Task, connected: Boolean, onOpen: (() -> Unit)?, onClose: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        // Half open, the button would be below the edge of the screen.
+        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        containerColor = colors.surfaceContainer,
+    ) {
+        TaskHeader(task, titleLines = 3, Modifier.padding(horizontal = 20.dp))
+        Column(
+            Modifier.testTag("answer").weight(1f, fill = false).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            if (task.detail.isNotEmpty()) {
+                Blocks(remember(task.detail) { markdownBlocks(task.detail) }, markdown = true)
+            } else {
+                Text(if (task.state == TaskState.Running) "Still working on it." else "No answer.", color = colors.onSurfaceVariant)
+            }
+        }
+        HorizontalDivider(color = colors.outlineVariant)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            if (onOpen != null) {
+                Button(onOpen, Modifier.fillMaxWidth().heightIn(min = 50.dp), connected) { Text("Open and reply") }
+            } else {
+                Text("It runs outside OxiShell, so reply on the laptop.", color = colors.onSurfaceVariant)
             }
         }
     }

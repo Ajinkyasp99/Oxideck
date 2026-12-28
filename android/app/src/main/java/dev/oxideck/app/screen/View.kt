@@ -50,6 +50,9 @@ data class View(
         return new.copy(shift = shift).settled()
     }
 
+    /** Moves the picture, but not further than its edges. */
+    fun moved(by: Offset): View = copy(shift = area.topLeft + by).settled()
+
     /** When the keyboard opens or closes, the picture keeps its size and shows the [pointer]. */
     fun withSpace(new: Size, pointer: Offset, margin: Float): View {
         val resized = copy(space = new)

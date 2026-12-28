@@ -4,7 +4,10 @@
 
 use crate::hub::{Event, Hub, lock};
 use crate::input::InputThread;
-use crate::protocol::{HubMessage, InputMessage, MouseButton, Quality, ScreenEnd, ScreenMessage};
+use crate::monitors::{Area, Layout};
+use crate::protocol::{
+    HubMessage, InputMessage, MonitorInfo, MouseButton, Quality, ScreenEnd, ScreenMessage,
+};
 use crate::server::{Socket, to_message};
 use crate::text_field;
 use anyhow::{Context, Result, bail};
@@ -35,6 +38,8 @@ const STILL: Duration = Duration::from_secs(1);
 const AFTER_CHANGE: u32 = 4;
 /// The capture always runs at a fixed rate, so a gap this long means it broke.
 const FRAME_TIMEOUT: Duration = Duration::from_secs(3);
+/// How often to look whether a monitor was connected, removed or moved.
+const LAYOUT_CHECK: Duration = Duration::from_secs(2);
 
 /// What changes the size and colours of a picture, the kind of memory it leaves the picture in, and
 /// what encodes it. Tried in this order: the graphics chip takes a small part of the time that the
@@ -99,6 +104,7 @@ impl Drop for Capture {
 impl Capture {
     fn start(
         display: &str,
+        area: Area,
         quality: Quality,
         (converter, memory, encoder): (&str, &str, &str),
     ) -> Result<Self> {
@@ -108,13 +114,19 @@ impl Capture {
             fps,
             kbps,
         } = settings(quality);
-        let (width, height) = picture_size(crate::input::screen_size(display)?, max_height);
+        let (width, height) = picture_size((area.width.into(), area.height.into()), max_height);
+        let (left, top) = (area.x, area.y);
+        let (right, bottom) = (
+            i32::from(left) + i32::from(area.width) - 1,
+            i32::from(top) + i32::from(area.height) - 1,
+        );
         let key_frame_every = fps * 10;
         // The display has to be set right here, because linking the parts already opens it.
         // The leaky queue drops pictures before encoding when the device is slow, so the encoded
         // stream itself never has a gap.
         let pipeline = gst::parse::launch(&format!(
             "ximagesrc name=in display-name=\"{display}\" use-damage=false show-pointer=true \
+             startx={left} starty={top} endx={right} endy={bottom} \
              ! video/x-raw,framerate={fps}/1 \
              ! queue max-size-buffers=1 leaky=downstream \
              ! {converter} \
@@ -142,9 +154,9 @@ impl Capture {
     }
 
     /// Starts with the first encoder that really delivers a frame, and returns that frame.
-    async fn start_any(display: &str, quality: Quality) -> Result<(Self, Vec<u8>)> {
+    async fn start_any(display: &str, area: Area, quality: Quality) -> Result<(Self, Vec<u8>)> {
         for encoder in ENCODERS {
-            match Self::start(display, quality, encoder) {
+            match Self::start(display, area, quality, encoder) {
                 Ok(mut capture) => match capture.next_frame().await {
                     Ok(frame) => return Ok((capture, frame)),
                     Err(error) => eprintln!("{} and {}: {error:#}", encoder.0, encoder.2),
@@ -239,10 +251,17 @@ enum Command {
     Shown,
     TextField(bool),
     SetQuality(Quality),
+    SetMonitor(Option<String>),
 }
 
 /// Runs until the device leaves or someone presses Disconnect on the laptop.
-pub async fn run(socket: Socket, device_name: &str, hub: Arc<Hub>, quality: Quality) -> Result<()> {
+pub async fn run(
+    socket: Socket,
+    device_name: &str,
+    hub: Arc<Hub>,
+    quality: Quality,
+    monitor: Option<String>,
+) -> Result<()> {
     let mut events = hub.events();
     let _viewing = hub.count_viewer(device_name);
     let (mut writer, mut reader) = socket.split();
@@ -255,8 +274,9 @@ pub async fn run(socket: Socket, device_name: &str, hub: Arc<Hub>, quality: Qual
         &hub.places.display,
         |focused| drop(commands.send(Command::TextField(focused))),
     );
+    let shown = Arc::new(Mutex::new(None));
     let read = async {
-        let input = InputThread::start(&hub.places.display)?;
+        let input = InputThread::start(&hub.places.display, shown.clone())?;
         while let Some(Ok(message)) = reader.next().await {
             let Message::Text(text) = message else {
                 continue;
@@ -265,6 +285,9 @@ pub async fn run(socket: Socket, device_name: &str, hub: Arc<Hub>, quality: Qual
                 Ok(ScreenMessage::Shown) => commands.send(Command::Shown)?,
                 Ok(ScreenMessage::SetQuality { quality }) => {
                     commands.send(Command::SetQuality(quality))?;
+                }
+                Ok(ScreenMessage::SetMonitor { monitor }) => {
+                    commands.send(Command::SetMonitor(monitor))?;
                 }
                 Ok(ScreenMessage::Input(message)) => {
                     let click = InputMessage::Button {
@@ -296,7 +319,7 @@ pub async fn run(socket: Socket, device_name: &str, hub: Arc<Hub>, quality: Qual
         result = read => return result,
         () = async { look.await; std::future::pending().await } => unreachable!(),
         () = disconnected => ScreenEnd::DisconnectedOnLaptop,
-        error = write_frames(&mut writer, received, &hub.places.display, quality) => {
+        error = write_frames(&mut writer, received, &hub.places.display, &shown, quality, monitor) => {
             eprintln!("the screen stopped: {error:#}");
             ScreenEnd::CaptureFailed
         }
@@ -313,17 +336,35 @@ async fn write_frames(
     writer: &mut (impl SinkExt<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
     mut commands: mpsc::UnboundedReceiver<Command>,
     display: &str,
+    shown: &Mutex<Option<Area>>,
     mut quality: Quality,
+    mut monitor: Option<String>,
 ) -> anyhow::Error {
     let result: Result<()> = async {
         // A restart covers a changed screen size. A second failure in a row is a real problem.
         let mut restarted = false;
         'restart: loop {
-            let (mut capture, first) = Capture::start_any(display, quality).await?;
+            let layout = Layout::read(display)?;
+            let found = monitor.as_deref().and_then(|name| layout.find(name));
+            if found.is_none() {
+                monitor = None;
+            }
+            let area = found.unwrap_or(layout.whole);
+            let (mut capture, first) = Capture::start_any(display, area, quality).await?;
             let (width, height) = capture.size;
+            *lock(shown) = Some(area);
+            let monitors = layout.monitors.iter().map(|monitor| MonitorInfo {
+                name: monitor.name.clone(),
+            });
             writer
-                .send(to_message(&HubMessage::ScreenStarted { width, height }))
+                .send(to_message(&HubMessage::ScreenStarted {
+                    width,
+                    height,
+                    monitor: monitor.clone(),
+                    monitors: monitors.collect(),
+                }))
                 .await?;
+            let mut checked = Instant::now();
             writer.send(Message::binary(first)).await?;
             let mut in_transit = 1;
             loop {
@@ -338,12 +379,23 @@ async fn write_frames(
                             quality = new;
                             continue 'restart;
                         }
+                        Command::SetMonitor(new) => {
+                            monitor = new;
+                            continue 'restart;
+                        }
                     },
                     frame = capture.next_frame(), if in_transit < MAX_IN_TRANSIT => match frame {
                         Ok(frame) => {
                             writer.send(Message::binary(frame)).await?;
                             in_transit += 1;
                             restarted = false;
+                            // There is a frame at least every second, so this needs no timer.
+                            if checked.elapsed() > LAYOUT_CHECK {
+                                checked = Instant::now();
+                                if Layout::read(display)? != layout {
+                                    continue 'restart;
+                                }
+                            }
                         }
                         Err(error) if restarted => return Err(error),
                         Err(error) => {

@@ -188,8 +188,8 @@ async fn talk(mut socket: Socket, device: &Device, hub: &Arc<Hub>) -> Result<()>
         let reply = match request {
             Ok(ClientMessage::GetStatus) => HubMessage::Status(hub.status()),
             Ok(ClientMessage::ListFiles { path }) => list_files(hub, path).await?,
-            Ok(ClientMessage::StartScreen { quality }) => {
-                return screen::run(socket, &device.name, hub.clone(), quality).await;
+            Ok(ClientMessage::StartScreen { quality, monitor }) => {
+                return screen::run(socket, &device.name, hub.clone(), quality, monitor).await;
             }
             Ok(ClientMessage::Download { path }) => {
                 return files::download(socket, hub, &path).await;

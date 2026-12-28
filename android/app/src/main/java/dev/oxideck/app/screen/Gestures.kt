@@ -3,7 +3,6 @@ package dev.oxideck.app.screen
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +30,8 @@ private enum class TwoFingers { Undecided, Scroll, Zoom }
  * Touch mode: tap to click, hold for a right click, slide to drag.
  * Touchpad mode: slide to move the pointer, tap to click, tap and slide to drag.
  * Both: tap with two fingers for a right click, slide two fingers to scroll, pinch to zoom.
+ * In touch mode, two fingers first move a zoomed picture, and scroll once its edge is reached. In
+ * touchpad mode the picture follows the pointer instead.
  */
 suspend fun PointerInputScope.controlLaptop(
     touchpad: Boolean,
@@ -45,6 +46,8 @@ suspend fun PointerInputScope.controlLaptop(
     var lastTapEnd = -DRAG_AFTER_TAP_MS
 
     fun click(button: MouseButton) {
+        // Without a picture, nobody can know what would be clicked.
+        if (view() == null) return
         send(ToHub.Button(button, down = true))
         send(ToHub.Button(button, down = false))
     }
@@ -65,6 +68,8 @@ suspend fun PointerInputScope.controlLaptop(
         var twoFingers = TwoFingers.Undecided
         var pinchStart = 0f
         var slideStart = Offset.Zero
+        var farthestSlide = 0f
+        var scrolled = false
         var scrollRest = Offset.Zero
         var now = startTime
 
@@ -87,26 +92,29 @@ suspend fun PointerInputScope.controlLaptop(
                 val fingers = event.changes.filter { it.pressed }
                 if (fingers.isEmpty()) break
                 if (fingers.size >= 2) {
-                    val center = event.calculateCentroid()
-                    val spread = event.calculateCentroidSize()
+                    // Not calculateCentroid, which leaves out a finger that was just put down.
+                    val center = fingers.fold(Offset.Zero) { sum, it -> sum + it.position } / fingers.size.toFloat()
+                    // For two fingers, the distance between them. Their distance to the centre would be half
+                    // of it, and no larger than the slide when one finger stays where it is.
+                    val spread = fingers.map { (it.position - center).getDistance() }.average().toFloat() * 2
                     if (mostFingers == 1 || event.changes.any { it.pressed != it.previousPressed }) {
                         mostFingers = maxOf(mostFingers, fingers.size)
                         pinchStart = spread
                         slideStart = center
+                        farthestSlide = 0f
                         if (dragging) {
                             send(ToHub.Button(MouseButton.Left, down = false))
                             dragging = false
                         }
                     }
-                    if (center == Offset.Unspecified) continue
-                    if (twoFingers == TwoFingers.Undecided) {
+                    // Fingers often slide a little before they pinch, so a scroll can still become a zoom.
+                    if (twoFingers != TwoFingers.Zoom) {
                         val pinch = abs(spread - pinchStart)
-                        val slide = (center - slideStart).getDistance()
-                        if (pinch > slop && pinch > slide) {
+                        farthestSlide = maxOf(farthestSlide, (center - slideStart).getDistance())
+                        if (pinch > slop && pinch > farthestSlide) {
                             twoFingers = TwoFingers.Zoom
-                        } else if (slide > slop) {
+                        } else if (farthestSlide > slop) {
                             twoFingers = TwoFingers.Scroll
-                            pointAt(start)
                         }
                     }
                     when (twoFingers) {
@@ -116,10 +124,20 @@ suspend fun PointerInputScope.controlLaptop(
                             onView(it.zoomed(event.calculateZoom(), previous, event.calculatePan()))
                         }
                         TwoFingers.Scroll -> {
+                            var slide = event.calculatePan()
+                            if (!touchpad) {
+                                view()?.let {
+                                    val moved = it.moved(slide)
+                                    onView(moved)
+                                    slide -= moved.area.topLeft - it.area.topLeft
+                                }
+                            }
                             // The page follows the fingers, so the wheel turns the other way.
-                            scrollRest -= event.calculatePan() / scrollStep
+                            scrollRest -= slide / scrollStep
                             val (x, y) = scrollRest.x.toInt() to scrollRest.y.toInt()
                             if (x != 0 || y != 0) {
+                                if (!scrolled) pointAt(center)
+                                scrolled = true
                                 send(ToHub.Scroll(x, y))
                                 scrollRest -= Offset(x.toFloat(), y.toFloat())
                             }
